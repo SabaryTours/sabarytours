@@ -11,14 +11,19 @@ import {
 type SupabaseAdminClient = SupabaseClient;
 
 const TOUR_PRICING_SELECT =
-  "id, slug, title, currency, tour_prices(name, amount, currency)";
+  "id, slug, title, currency, tour_prices(*)";
 
 type TourPricingRow = {
   id?: string | number;
   slug?: string | null;
   title?: string | null;
   currency?: string | null;
-  tour_prices?: { name?: string | null; amount?: number | string | null; currency?: string | null }[];
+  tour_prices?: {
+    name?: string | null;
+    amount?: number | string | null;
+    currency?: string | null;
+    package?: string | null;
+  }[];
 };
 
 export type BookingPricingInput = {

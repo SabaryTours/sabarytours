@@ -20,7 +20,7 @@ const ReactQuill = dynamic(
   { ssr: false }
 );
 
-type TourPriceInput = { name?: string; amount?: number | string; currency?: string };
+type TourPriceInput = { name?: string; amount?: number | string; currency?: string; package?: string | null };
 type TourImageInput = { image_url?: string };
 type PackageOption = { slug: string; title: string };
 
@@ -116,17 +116,18 @@ export default function TourForm({ initialData }: TourFormProps) {
     show_seats: Boolean(initialData?.show_seats),
   });
   const [priceTiers, setPriceTiers] = useState<
-    Array<{ name: string; amount: number | string; currency: string }>
+    Array<{ name: string; amount: number | string; currency: string; package: string }>
   >(
     initialData?.tour_prices?.length
       ? initialData.tour_prices.map((p) => ({
           name: p.name || "Base Price",
           amount: p.amount ?? 0,
           currency: p.currency || "GHS",
+          package: p.package || "",
         }))
       : [
-          { name: "Double Occupancy", amount: "", currency: "GHS" },
-          { name: "Group (4+)", amount: "", currency: "GHS" },
+          { name: "Double Occupancy", amount: "", currency: "GHS", package: "" },
+          { name: "Group (4+)", amount: "", currency: "GHS", package: "" },
         ]
   );
   const [imageInputs, setImageInputs] = useState<string[]>(
@@ -248,12 +249,17 @@ export default function TourForm({ initialData }: TourFormProps) {
       return next;
     });
   const addPriceTier = () =>
-    setPriceTiers((prev) => [...prev, { name: "", amount: "", currency: "GHS" }]);
+    setPriceTiers((prev) => [
+      ...prev,
+      // New rows default to the package of the row above, so adding several
+      // tiers to one package doesn't mean retyping its name each time.
+      { name: "", amount: "", currency: "GHS", package: prev[prev.length - 1]?.package || "" },
+    ]);
   const removePriceTier = (index: number) =>
     setPriceTiers((prev) => prev.filter((_, i) => i !== index));
   const updatePriceTier = (
     index: number,
-    field: "name" | "amount" | "currency",
+    field: "name" | "amount" | "currency" | "package",
     value: string
   ) =>
     setPriceTiers((prev) => {
@@ -441,6 +447,7 @@ export default function TourForm({ initialData }: TourFormProps) {
               ? tier.amount
               : Number(String(tier.amount || "").trim()),
           currency: String(tier.currency || "GHS").trim() || "GHS",
+          package: String(tier.package || "").trim() || null,
         }))
         .filter((tier) => tier.name && Number.isFinite(tier.amount) && tier.amount >= 0);
 
@@ -677,8 +684,14 @@ export default function TourForm({ initialData }: TourFormProps) {
 
       <div className="border-t border-gray-100 pt-8">
         <div className="flex items-center justify-between mb-4">
-          <label className="block text-sm font-medium text-gray-700 font-sans">Pricing Tiers</label>
-          <button type="button" onClick={addPriceTier} className="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-200">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 font-sans">Pricing Tiers</label>
+            <p className="text-xs text-gray-500 mt-1 font-sans">
+              Optional: give tiers a package name (e.g. Standard, Premium). When a tour has two or more
+              packages, customers pick one when booking and only see that package&apos;s prices.
+            </p>
+          </div>
+          <button type="button" onClick={addPriceTier} className="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-200 shrink-0">
             + Add Pricing Tier
           </button>
         </div>
@@ -687,9 +700,18 @@ export default function TourForm({ initialData }: TourFormProps) {
             <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
               <input
                 type="text"
+                value={tier.package}
+                onChange={(e) => updatePriceTier(index, "package", e.target.value)}
+                list="tour-package-names"
+                aria-label="Package"
+                className="md:col-span-3 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
+                placeholder="Package (optional)"
+              />
+              <input
+                type="text"
                 value={tier.name}
                 onChange={(e) => updatePriceTier(index, "name", e.target.value)}
-                className="md:col-span-5 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
+                className="md:col-span-3 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
                 placeholder="Tier name (e.g. Double Occupancy)"
               />
               <select
@@ -705,7 +727,7 @@ export default function TourForm({ initialData }: TourFormProps) {
                 min="0"
                 value={tier.amount}
                 onChange={(e) => updatePriceTier(index, "amount", e.target.value)}
-                className="md:col-span-4 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
+                className="md:col-span-3 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
                 placeholder="Amount"
               />
               <button type="button" onClick={() => removePriceTier(index)} className="md:col-span-1 px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg font-bold">
@@ -713,6 +735,11 @@ export default function TourForm({ initialData }: TourFormProps) {
               </button>
             </div>
           ))}
+          <datalist id="tour-package-names">
+            {Array.from(new Set(priceTiers.map((t) => t.package.trim()).filter(Boolean))).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
         </div>
       </div>
 
