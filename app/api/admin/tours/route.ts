@@ -131,12 +131,28 @@ export async function POST(request: Request) {
           amount: Number(tier.amount),
           currency: tier.currency || "GHS",
           name: (tier.name || "Base Price").toString().trim(),
+          package: (tier.package || "").toString().trim() || null,
         }))
         .filter((tier: any) => Number.isFinite(tier.amount) && tier.amount >= 0);
 
       if (normalizedTiers.length > 0) {
         const { error: priceError } = await supabaseAdmin.from("tour_prices").insert(normalizedTiers);
-        if (priceError) throw priceError;
+        if (priceError && /package/i.test(priceError.message) && /(schema cache|does not exist|column)/i.test(priceError.message)) {
+          // Database not migrated for package types yet: save the prices without them.
+          const withoutPackages = normalizedTiers.map((tier: Record<string, unknown>) => {
+            const rest = { ...tier };
+            delete rest.package;
+            return rest;
+          });
+          const { error: retryError } = await supabaseAdmin.from("tour_prices").insert(withoutPackages);
+          if (retryError) throw retryError;
+          if (normalizedTiers.some((tier: { package?: string | null }) => tier.package)) {
+            capacityMigrationWarning =
+              "Prices saved, but package names were dropped. Run the tour_price_packages migration in Supabase to enable package types.";
+          }
+        } else if (priceError) {
+          throw priceError;
+        }
       }
     }
 

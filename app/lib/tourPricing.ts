@@ -35,14 +35,26 @@ export function slugFromTourTitle(title: string): string {
 }
 
 /** Stable tier order so booking UI indices match server Paystack pricing. */
-export function sortTourPriceTiers<T extends { name?: string | null; amount?: number | string | null }>(
-  tiers: T[],
-): T[] {
+export function sortTourPriceTiers<
+  T extends { name?: string | null; amount?: number | string | null; package?: string | null },
+>(tiers: T[]): T[] {
   return [...tiers].sort((a, b) => {
     const byName = String(a.name || "").localeCompare(String(b.name || ""));
     if (byName !== 0) return byName;
-    return Number(a.amount || 0) - Number(b.amount || 0);
+    const byAmount = Number(a.amount || 0) - Number(b.amount || 0);
+    if (byAmount !== 0) return byAmount;
+    return String(a.package || "").localeCompare(String(b.package || ""));
   });
+}
+
+/** Package names in the order they first appear in the tiers (ignores tiers with no package). */
+export function tourPackageNames(tiers: { package?: string | null }[] | null | undefined): string[] {
+  const names: string[] = [];
+  for (const tier of tiers || []) {
+    const name = tier.package?.trim();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
 }
 
 export function getLowestTierPrice(

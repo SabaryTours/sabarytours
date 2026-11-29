@@ -22,6 +22,8 @@ export interface Tour {
     name?: string;
     amount?: number;
     currency?: string;
+    /** Package type this tier belongs to (e.g. "Standard", "Premium"). */
+    package?: string | null;
   }>;
   duration?: string;
   rating?: number; // 1-5 stars

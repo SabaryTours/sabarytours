@@ -24,6 +24,7 @@ type TourPriceRow = {
   amount: number;
   currency?: string | null;
   name?: string | null;
+  package?: string | null;
 };
 
 type ItineraryRow = {
@@ -444,7 +445,7 @@ export async function getTourBySlug(tourSlug: string): Promise<Tour | null> {
     .select(`
       *,
       tour_images(image_url, display_order),
-      tour_prices(amount, currency, name)
+      tour_prices(*)
     `)
     .eq('status', 'published');
 

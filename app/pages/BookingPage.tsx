@@ -14,7 +14,7 @@ import VoucherCode from "../components/VoucherCode";
 import PaystackPayment from "../components/PaystackPayment";
 import TourGrid from "../components/TourGrid";
 import { useCurrency } from "../context/CurrencyContext";
-import { inferTierCurrency, currencySymbol } from "../lib/tourPricing";
+import { inferTierCurrency, currencySymbol, tourPackageNames } from "../lib/tourPricing";
 import { computeClientPaymentAmount, roundBookingCurrency } from "../lib/bookingPricingClient";
 import type { ScheduledTour } from "../lib/scheduledTours";
 
@@ -22,12 +22,23 @@ function tierSelectionKey(index: number) {
   return String(index);
 }
 
-function buildInitialTierSelections(tour: Tour): Record<string, number> {
+/** A tier is offered under a package when it belongs to it or has no package at all. */
+function tierInPackage(
+  tier: NonNullable<Tour["price_tiers"]>[number],
+  selectedPackage: string | null,
+): boolean {
+  if (!selectedPackage) return true;
+  const tierPackage = tier.package?.trim();
+  return !tierPackage || tierPackage === selectedPackage;
+}
+
+function buildInitialTierSelections(tour: Tour, selectedPackage: string | null): Record<string, number> {
   const tiers = tour.price_tiers;
   if (tiers && tiers.length > 0) {
     const init: Record<string, number> = {};
+    const firstOffered = tiers.findIndex((tier) => tierInPackage(tier, selectedPackage));
     tiers.forEach((_, i) => {
-      init[tierSelectionKey(i)] = i === 0 ? 1 : 0;
+      init[tierSelectionKey(i)] = i === firstOffered ? 1 : 0;
     });
     return init;
   }
@@ -63,16 +74,32 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
     lastName: "",
     email: "",
     phone: "",
-    package: schedule ? tour.title : "",
     date: schedule?.date || "",
     timeSlot: schedule?.time || "",
     pickupLocation: schedule?.pickup || "",
   });
   
+  // Package types the admin set on this tour's price tiers. With two or more,
+  // the customer picks one and only that package's tiers are offered.
+  const packageNames = useMemo(() => tourPackageNames(tour.price_tiers), [tour.price_tiers]);
+  const hasPackageChoice = packageNames.length >= 2;
+  const [selectedPackage, setSelectedPackage] = useState<string | null>(
+    hasPackageChoice ? packageNames[0] : null,
+  );
+  const bookedPackageLabel = selectedPackage ? `${tour.title} – ${selectedPackage}` : tour.title;
+
   // Price tier quantities keyed by tier index ("0", "1", …).
   const [tierSelections, setTierSelections] = useState<Record<string, number>>(() =>
-    buildInitialTierSelections(tour),
+    buildInitialTierSelections(tour, hasPackageChoice ? packageNames[0] : null),
   );
+
+  const changePackage = (name: string) => {
+    setSelectedPackage(name);
+    // Quantities picked under the previous package don't carry over.
+    setTierSelections(buildInitialTierSelections(tour, name));
+  };
+
+  const offeredTiers = (tour.price_tiers ?? []).filter((tier) => tierInPackage(tier, selectedPackage));
 
   const totalPeople = Object.values(tierSelections).reduce((a, b) => a + b, 0);
   const [paymentOption, setPaymentOption] = useState<"full" | "deposit" | "cash">("full");
@@ -166,10 +193,6 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
   const handleNextStep = async () => {
     setFormError(null);
     if (step === 1) {
-      if (!formData.package) {
-        setFormError("Please select a package.");
-        return;
-      }
       if (totalPeople < 1) {
         setFormError("Please select at least one guest.");
         return;
@@ -208,6 +231,7 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
     const userData = await getUser();
     const bookingData = {
       ...formData,
+      package: bookedPackageLabel,
       numberOfPeople: totalPeople,
       tierSelections,
       paymentReference: reference,
@@ -366,6 +390,20 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
               </h2>
               
               <div className="space-y-6">
+                {hasPackageChoice ? (
+                  <div>
+                    <label className="block text-gray-900 text-[14px] font-bold mb-2 font-sans">
+                      Select Package
+                    </label>
+                    <CustomDropdown
+                      options={packageNames.map((name) => ({ value: name, label: name }))}
+                      value={selectedPackage ?? ""}
+                      onChange={changePackage}
+                      placeholder="--Select--"
+                    />
+                  </div>
+                ) : null}
+
                 <div className="space-y-4">
                   <label className="block text-gray-900 text-[14px] font-bold mb-2 font-sans">
                     Number of people
@@ -373,11 +411,12 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
 
                   {tour.price_tiers && tour.price_tiers.length > 0 ? (
                     tour.price_tiers.map((tier, index) => {
+                      if (!tierInPackage(tier, selectedPackage)) return null;
                       const tierCur = inferTierCurrency(tier, tour.price_tiers ?? []);
                       return (
                       <div key={tierSelectionKey(index)} className="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-100 gap-4">
                         <div className="min-w-0">
-                          <p className="font-bold text-gray-900 font-sans">{tierHeadingLabel(tier, index, tour.price_tiers)}</p>
+                          <p className="font-bold text-gray-900 font-sans">{tierHeadingLabel(tier, index, offeredTiers)}</p>
                           <p className="text-sm text-gray-500 font-sans">
                             {currencySymbol(tierCur)} {(tier.amount ?? 0).toFixed(2)}
                           </p>
@@ -446,20 +485,7 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
                   )}
                 </div>
 
-                {!hasFixedSchedule ? <div>
-                  <label className="block text-gray-900 text-[14px] font-bold mb-2 font-sans">
-                    Select Package
-                  </label>
-                  <CustomDropdown
-                    options={[
-                      { value: "standard", label: "Standard Package" },
-                      { value: "premium", label: "Premium Package (+ Amenities)" },
-                    ]}
-                    value={formData.package}
-                    onChange={(value) => setFormData({ ...formData, package: value })}
-                    placeholder="--Select--"
-                  />
-                </div> : null}
+
 
                 <div>
                   <label className="block text-gray-900 text-[14px] font-bold mb-2 font-sans">
@@ -733,7 +759,7 @@ export default function BookingPage({ tour, otherTours = [], schedule = null }: 
                             tourId: tour.id,
                             tourSlug: tour.slug,
                             userId: userId,
-                            packageName: tour.title,
+                            packageName: bookedPackageLabel,
                             customerName: `${formData.firstName} ${formData.lastName}`.trim(),
                             customerPhone: formData.phone,
                             numberOfPeople: totalPeople,
