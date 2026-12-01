@@ -20,7 +20,7 @@ export default async function EditTourPage({ params }: PageProps) {
     .select(`
       *,
       tour_prices(*),
-      tour_images(image_url)
+      tour_images(image_url, display_order)
     `)
     .eq('id', id)
     .single();

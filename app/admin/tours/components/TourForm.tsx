@@ -6,6 +6,7 @@ import { createClient } from "../../../utils/supabase/client";
 import dynamic from "next/dynamic";
 import 'react-quill-new/dist/quill.snow.css';
 import toast from "react-hot-toast";
+import { ArrowUp01Icon, ArrowDown01Icon, Delete01Icon } from "hugeicons-react";
 
 const ReactQuill = dynamic(
   async () => {
@@ -21,7 +22,7 @@ const ReactQuill = dynamic(
 );
 
 type TourPriceInput = { name?: string; amount?: number | string; currency?: string; package?: string | null };
-type TourImageInput = { image_url?: string };
+type TourImageInput = { image_url?: string; display_order?: number | null };
 type PackageOption = { slug: string; title: string };
 
 interface TourFormProps {
@@ -131,7 +132,10 @@ export default function TourForm({ initialData }: TourFormProps) {
         ]
   );
   const [imageInputs, setImageInputs] = useState<string[]>(
-    initialData?.tour_images?.flatMap((img) => (img.image_url ? [img.image_url] : [])) || []
+    // Load in saved order; the database returns related rows unordered.
+    [...(initialData?.tour_images || [])]
+      .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+      .flatMap((img) => (img.image_url ? [img.image_url] : []))
   );
 
   const [itineraryMode, setItineraryMode] = useState<ItineraryMode>(initialItineraryMode);
@@ -242,6 +246,14 @@ export default function TourForm({ initialData }: TourFormProps) {
   const addImageInput = () => setImageInputs((prev) => [...prev, ""]);
   const removeImageInput = (index: number) =>
     setImageInputs((prev) => prev.filter((_, i) => i !== index));
+  const moveImageInput = (index: number, direction: -1 | 1) =>
+    setImageInputs((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
   const updateImageInput = (index: number, value: string) =>
     setImageInputs((prev) => {
       const next = [...prev];
@@ -967,11 +979,20 @@ export default function TourForm({ initialData }: TourFormProps) {
           </label>
           </div>
         </div>
-        <p className="text-xs text-gray-500 mb-3 font-sans">Tip: Upload image files directly, or paste URLs manually below. First image becomes primary.</p>
+        <p className="text-xs text-gray-500 mb-3 font-sans">Tip: Upload image files directly, or paste URLs manually below. Use the arrows to reorder; the first image is the cover. Changes apply when you save the tour.</p>
         <div className="space-y-3">
           {imageInputs.map((url, index) => (
-            <div key={index} className="flex gap-2 items-start">
-              <div className="flex-1">
+            <div key={index} className="flex gap-3 items-start p-2 border border-gray-100 rounded-xl">
+              <div className="relative w-20 h-16 shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                {url.trim() ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={url.trim()} alt={`Tour image ${index + 1}`} className="w-full h-full object-cover" />
+                ) : null}
+                {index === 0 ? (
+                  <span className="absolute bottom-0 inset-x-0 bg-[#ff5e00] text-white text-[10px] font-bold text-center font-sans">COVER</span>
+                ) : null}
+              </div>
+              <div className="flex-1 min-w-0">
                 <input
                   type="url"
                   value={url}
@@ -983,9 +1004,34 @@ export default function TourForm({ initialData }: TourFormProps) {
                   <p className="text-xs text-gray-400 mt-1 font-sans truncate">{url}</p>
                 ) : null}
               </div>
-              <button type="button" onClick={() => removeImageInput(index)} className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-lg font-bold">
-                X
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => moveImageInput(index, -1)}
+                  disabled={index === 0}
+                  aria-label={`Move image ${index + 1} up`}
+                  className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <ArrowUp01Icon size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveImageInput(index, 1)}
+                  disabled={index === imageInputs.length - 1}
+                  aria-label={`Move image ${index + 1} down`}
+                  className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <ArrowDown01Icon size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeImageInput(index)}
+                  aria-label={`Delete image ${index + 1}`}
+                  className="p-2 rounded-lg text-red-500 hover:bg-red-50"
+                >
+                  <Delete01Icon size={18} />
+                </button>
+              </div>
             </div>
           ))}
           {imageInputs.length === 0 && <p className="text-gray-400 text-sm italic">No images added yet.</p>}
