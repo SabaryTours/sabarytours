@@ -5,6 +5,7 @@ import { createClient } from "../../utils/supabase/client";
 import Link from "next/link";
 import Image from "next/image";
 import { Edit02Icon, Delete01Icon, PlusSignIcon } from "hugeicons-react";
+import { refreshPublicSite } from '../../lib/refreshPublicSite';
 
 export default function AdminPartnersPage() {
   const [partners, setPartners] = useState<any[]>([]);
@@ -30,6 +31,7 @@ export default function AdminPartnersPage() {
     if (!confirm('Are you sure you want to delete this partner?')) return;
     const supabase = createClient();
     await supabase.from('partners').delete().eq('id', id);
+    refreshPublicSite();
     fetchPartners();
   };
 

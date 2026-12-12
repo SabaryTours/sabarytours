@@ -1,7 +1,7 @@
 import Image from "next/image";
 import CategoryGrid from "../components/CategoryGrid";
 import Footer from "../components/Footer";
-import { createClient } from "../utils/supabase/server";
+import { createPublicClient } from "../utils/supabase/public";
 import {
   getPackageBookingCounts,
   sortPackagesByPopularity,
@@ -17,7 +17,7 @@ export default async function PackagesPage({
   searchQuery = "",
   searchDate = "",
 }: PackagesPageProps) {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: packages } = await supabase.from("packages").select("*");
   const { data: tours } = await supabase
     .from("tours")

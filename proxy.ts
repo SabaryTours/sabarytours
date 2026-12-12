@@ -6,14 +6,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * Feel free to modify this pattern to include more paths.
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
+  // Only routes that need the session: the login guard for /admin and
+  // /dashboard, and the "already signed in" redirect on /login and /register.
+  // Running this on every public page called Supabase auth on every request
+  // and was a large share of the site's CPU time. API routes read the session
+  // themselves via utils/supabase/server, and the browser client refreshes it.
+  matcher: ['/admin/:path*', '/dashboard/:path*', '/login', '/register'],
 }

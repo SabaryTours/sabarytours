@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { revalidatePublicSite } from "./revalidateSite";
 
 type BookingForSeats = {
   id: string;
@@ -87,6 +88,9 @@ export async function applyBookingSeatDeduction(
   );
 
   if (!applied) return;
+
+  // Seat counts show on cached tour pages; refresh them.
+  revalidatePublicSite();
 
   const { error } = await supabaseAdmin
     .from("bookings")

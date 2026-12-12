@@ -8,6 +8,7 @@ import { Edit02Icon, Delete01Icon, PlusSignIcon } from "hugeicons-react";
 import BlogFilterBar, { BlogCategoryBadge, BlogTagList } from "../../components/BlogFilterBar";
 import { getBlogCategoryLabel } from "../../lib/blogCategories";
 import { normalizeBlogTags, tagMatchesParam } from "../../lib/blogTags";
+import { refreshPublicSite } from "../../lib/refreshPublicSite";
 
 type AdminBlogRow = {
   id: string;
@@ -65,6 +66,7 @@ export default function AdminBlogsPage() {
     if (!confirm("Are you sure you want to delete this blog post?")) return;
     const supabase = createClient();
     await supabase.from("posts").delete().eq("id", id);
+    refreshPublicSite();
     await fetchBlogs();
   };
 

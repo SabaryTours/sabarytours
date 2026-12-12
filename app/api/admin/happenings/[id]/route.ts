@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "../../../../utils/supabase/server";
 import { createClient } from "@supabase/supabase-js";
+import { withSiteRevalidation } from "../../../../lib/revalidateSite";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
@@ -54,7 +55,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
@@ -98,3 +99,5 @@ export async function DELETE(
   }
 }
 
+export const PATCH = withSiteRevalidation(handlePATCH);
+export const DELETE = withSiteRevalidation(handleDELETE);

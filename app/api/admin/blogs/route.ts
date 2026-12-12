@@ -2,13 +2,14 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { BLOG_CATEGORIES } from "../../../lib/blogCategories";
 import { createClient as createServerClient } from "../../../utils/supabase/server";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     // Admin auth guard
     const supabase = await createServerClient();
@@ -69,3 +70,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+export const POST = withSiteRevalidation(handlePOST);

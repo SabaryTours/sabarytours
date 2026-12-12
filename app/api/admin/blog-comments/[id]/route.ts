@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { adminAuthErrorResponse, requireAdminPermission, supabaseAdmin } from "../../../../lib/adminAuth";
 import { syncBlogPostCommentCount } from "../../../../lib/blogCommentCounts";
+import { withSiteRevalidation } from "../../../../lib/revalidateSite";
 
 type Context = { params: Promise<{ id: string }> | { id: string } };
 
-export async function PATCH(request: Request, context: Context) {
+async function handlePATCH(request: Request, context: Context) {
   try {
     const auth = await requireAdminPermission("content");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -55,7 +56,7 @@ export async function PATCH(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
+async function handleDELETE(_request: Request, context: Context) {
   try {
     const auth = await requireAdminPermission("content");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -92,3 +93,6 @@ export async function DELETE(_request: Request, context: Context) {
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
+
+export const PATCH = withSiteRevalidation(handlePATCH);
+export const DELETE = withSiteRevalidation(handleDELETE);

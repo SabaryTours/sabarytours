@@ -13,6 +13,7 @@ import { adminAuthErrorResponse, requireAdminPermission, supabaseAdmin } from ".
 import { buildAdminInviteEmailHtml } from "../../../lib/adminInviteEmailHtml";
 import { resend, FROM_EMAIL } from "../../../lib/resend";
 import { siteOrigin } from "../../../lib/siteOrigin";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 function errorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
@@ -293,7 +294,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const auth = await requireAdminPermission("settings");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -375,7 +376,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   try {
     const auth = await requireAdminPermission("settings");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -463,3 +464,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: false, error: errorMessage(error) }, { status: 500 });
   }
 }
+
+export const POST = withSiteRevalidation(handlePOST);
+export const PATCH = withSiteRevalidation(handlePATCH);

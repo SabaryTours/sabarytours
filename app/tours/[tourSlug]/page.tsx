@@ -7,10 +7,17 @@ import { buildBreadcrumbSchema, buildTourActivitySchema } from "../../lib/seo/sc
 import { buildPageMetadata } from "../../lib/seo/metadata";
 import { tourDetailHref } from "../../lib/tourUrls";
 import { htmlToExcerpt } from "../../lib/htmlToText";
-import { createClient } from "../../utils/supabase/server";
+import { createPublicClient } from "../../utils/supabase/public";
 import { getDeparturesForTour } from "../../lib/scheduledTours";
 
-export const dynamic = "force-dynamic";
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
+
+// Build each page on its first visit, then serve it from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
 interface PageProps {
   params: Promise<{ tourSlug: string }> | { tourSlug: string };
@@ -47,7 +54,7 @@ export default async function StandaloneTourRoute({ params }: PageProps) {
   }
 
   const similarTours = await getSimilarTours(tour.slug, tour.categorySlug);
-  const departures = await getDeparturesForTour(await createClient(), tour.slug);
+  const departures = await getDeparturesForTour(createPublicClient(), tour.slug);
 
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", path: "/" },

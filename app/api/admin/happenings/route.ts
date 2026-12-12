@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "../../../utils/supabase/server";
 import { createClient } from "@supabase/supabase-js";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -46,7 +47,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const supabase = await createServerClient();
     const {
@@ -102,3 +103,4 @@ export async function POST(request: Request) {
   }
 }
 
+export const POST = withSiteRevalidation(handlePOST);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminAuthErrorResponse, requireAdminPermission, supabaseAdmin } from "../../../lib/adminAuth";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 export async function GET() {
   try {
@@ -22,7 +23,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const auth = await requireAdminPermission("content");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   try {
     const auth = await requireAdminPermission("content");
     if (!auth.ok) return adminAuthErrorResponse(auth);
@@ -79,3 +80,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
+
+export const POST = withSiteRevalidation(handlePOST);
+export const DELETE = withSiteRevalidation(handleDELETE);

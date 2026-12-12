@@ -1,5 +1,5 @@
 import PackagesGrid, { HOMEPAGE_PACKAGE_LIMIT } from "./PackagesGrid";
-import { createClient } from "../utils/supabase/server";
+import { createPublicClient } from "../utils/supabase/public";
 import {
   getPackageBookingCounts,
   sortPackagesByPopularity,
@@ -7,7 +7,7 @@ import {
 import { applyPackageCopyOverridesList } from "../lib/packageCopy";
 
 export default async function Packages() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: packages } = await supabase.from("packages").select("*");
   const { data: tours } = await supabase
     .from("tours")
