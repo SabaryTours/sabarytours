@@ -7,6 +7,7 @@ import { sendBookingAdminNotification } from '../../../lib/sendBookingAdminNotif
 import { verifyTopupPricingSignature } from '../../../lib/serverBookingPricing';
 import { markInvoicePaidByReference } from '../../../lib/invoicePayment';
 import { applyBookingSeatDeduction, loadBookingForSeatDeduction } from '../../../lib/tourSeats';
+import { reportUnrecordedPayment } from '../../../lib/paymentAlerts';
 
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || '';
 
@@ -151,6 +152,13 @@ export async function POST(req: Request) {
       // If it doesn't exist, process it!
       if (!metadata || !metadata.tourId) {
         console.warn(`[Webhook] Missing metadata for reference ${reference}. Cannot create booking.`);
+        await reportUnrecordedPayment(supabaseAdmin, {
+          reference,
+          amountPesewas: amount,
+          customerEmail: customer?.email || '',
+          reason: 'Payment arrived without booking details (no tour attached).',
+          metadata,
+        });
         return NextResponse.json({ message: 'Missing metadata' }, { status: 200 });
       }
 
@@ -168,7 +176,8 @@ export async function POST(req: Request) {
           customer_phone: metadata.customerPhone || customer.phone || '',
           package_name: metadata.packageName || 'Unknown Tour',
           number_of_people: metadata.numberOfPeople || 1,
-          tour_date: metadata.date,
+          // A blank date would make the insert fail and lose the booking.
+          tour_date: metadata.date || null,
           time_slot: metadata.timeSlot || null,
           pickup_location: metadata.pickupLocation || null,
           payment_reference: reference,
@@ -184,6 +193,14 @@ export async function POST(req: Request) {
 
       if (insertError) {
         console.error(`[Webhook] Database insert failed for ${reference}:`, insertError);
+        await reportUnrecordedPayment(supabaseAdmin, {
+          reference,
+          amountPesewas: amount,
+          customerEmail: customer?.email || '',
+          reason: `Database rejected the booking: ${insertError.message}`,
+          metadata,
+        });
+        // 500 so Paystack retries; staff were alerted the first time.
         return NextResponse.json({ message: 'Database error' }, { status: 500 });
       }
 
