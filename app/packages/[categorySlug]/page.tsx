@@ -1,8 +1,17 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { getToursByCategory, getPackageBySlug } from "../../lib/api";
-import { createClient } from "../../utils/supabase/server";
+import { createPublicClient } from "../../utils/supabase/public";
 import CategoryPage from "../../pages/CategoryPage";
+
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
+
+// Build each page on its first visit, then serve it from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
 interface PageProps {
   params: Promise<{
@@ -11,10 +20,6 @@ interface PageProps {
     categorySlug: string;
   };
 }
-
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-
-export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const resolvedParams = params instanceof Promise ? await params : params;

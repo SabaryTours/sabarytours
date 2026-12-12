@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "../../../utils/supabase/server";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -46,7 +47,7 @@ export async function GET() {
 
 type GalleryItem = { image_url: string; caption?: string | null; sort_order?: number };
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const gate = await requireAdmin();
   if (!gate.ok) return gate.response;
 
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const gate = await requireAdmin();
   if (!gate.ok) return gate.response;
 
@@ -94,3 +95,6 @@ export async function DELETE(request: Request) {
   }
   return NextResponse.json({ success: true });
 }
+
+export const POST = withSiteRevalidation(handlePOST);
+export const DELETE = withSiteRevalidation(handleDELETE);

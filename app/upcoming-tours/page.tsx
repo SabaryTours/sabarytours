@@ -5,6 +5,10 @@ import { getTripOutlineForYear } from "../lib/api";
 import { parseTripOutlineBody } from "../lib/tripOutline";
 import { resolveTripOutlineBookUrl } from "../lib/tourUrls";
 
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
+
 const MONTH_LABELS = [
   "January",
   "February",
@@ -21,9 +25,6 @@ const MONTH_LABELS = [
 ];
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 export default async function UpcomingToursPage() {
   const year = new Date().getFullYear();

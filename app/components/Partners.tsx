@@ -1,8 +1,8 @@
 import CachedImage from "./CachedImage";
-import { createClient } from "../utils/supabase/server";
+import { createPublicClient } from "../utils/supabase/public";
 
 export default async function Partners() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: partners } = await supabase.from('partners').select('*').order('created_at', { ascending: true });
 
   if (!partners || partners.length === 0) return null;

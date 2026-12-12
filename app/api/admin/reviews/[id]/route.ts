@@ -1,6 +1,7 @@
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../../utils/supabase/server';
+import { withSiteRevalidation } from "../../../../lib/revalidateSite";
 
 // Admin auth is checked against the caller's session below; the write itself
 // goes through the service role so RLS can't hide or block pending reviews.
@@ -9,7 +10,7 @@ const supabaseAdmin = createAdminClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -83,7 +84,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -135,3 +136,6 @@ export async function DELETE(
     );
   }
 }
+
+export const PATCH = withSiteRevalidation(handlePATCH);
+export const DELETE = withSiteRevalidation(handleDELETE);

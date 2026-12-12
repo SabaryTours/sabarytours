@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Footer from "../components/Footer";
 import GalleryView, { type GalleryImageRow } from "../components/GalleryView";
-import { createClient } from "../utils/supabase/server";
+import { createPublicClient } from "../utils/supabase/public";
 import { buildPageMetadata } from "../lib/seo/metadata";
 
-export const dynamic = "force-dynamic";
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Gallery | Sabary Tours",
@@ -15,7 +17,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function GalleryPage() {
   let initialItems: GalleryImageRow[] = [];
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     const { data } = await supabase
       .from("gallery_images")
       .select("id, image_url, caption, sort_order")

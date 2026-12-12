@@ -1,9 +1,9 @@
 import { Metadata } from "next";
 import BlogPage from "../pages/BlogPage";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-export const fetchCache = "force-no-store";
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Travel Blog & Ghana Guides | Sabary Tours",
@@ -13,5 +13,4 @@ export const metadata: Metadata = {
 export default function Blog() {
   return <BlogPage />;
 }
-
 

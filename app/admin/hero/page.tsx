@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "../../utils/supabase/client";
 import { PencilEdit01Icon, Delete01Icon, PlusSignIcon, ArrowUp01Icon, ArrowDown01Icon } from "hugeicons-react";
 import Image from "next/image";
+import { refreshPublicSite } from "../../lib/refreshPublicSite";
 
 export interface HeroImage {
   id: string;
@@ -70,6 +71,7 @@ export default function HeroAdminPage() {
       await supabase
         .from('hero_images')
         .insert([{ image_url: uploadData.secure_url, display_order: newOrder, is_active: true }]);
+      refreshPublicSite();
       
       
       // 4. Reload images
@@ -91,6 +93,7 @@ export default function HeroAdminPage() {
       .eq('id', id);
 
     if (!error) {
+      refreshPublicSite();
       setImages(images.map(img => img.id === id ? { ...img, is_active: !currentStatus } : img));
     }
   };
@@ -104,6 +107,7 @@ export default function HeroAdminPage() {
         .eq('id', id);
 
       if (!error) {
+        refreshPublicSite();
         setImages(images.filter(img => img.id !== id));
       }
     }
@@ -125,6 +129,7 @@ export default function HeroAdminPage() {
     const supabase = createClient();
     await supabase.from('hero_images').update({ display_order: newImages[index].display_order }).eq('id', newImages[index].id);
     await supabase.from('hero_images').update({ display_order: newImages[swapIndex].display_order }).eq('id', newImages[swapIndex].id);
+    refreshPublicSite();
 
     // Actually swap elements in array to immediately reflect in UI
     const tempElement = newImages[index];

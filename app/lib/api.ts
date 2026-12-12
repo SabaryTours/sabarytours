@@ -1,6 +1,7 @@
 import { resolveBlogImageUrl } from './blogImages';
 import { normalizeBlogTags } from './blogTags';
 import { createClient } from '../utils/supabase/server';
+import { createPublicClient } from '../utils/supabase/public';
 import { Tour } from '../data/packages';
 import { getTourBookingCounts } from './packagePopularity';
 import { getLowestTierPrice, sortTourPriceTiers } from './tourPricing';
@@ -134,7 +135,7 @@ function isPrivateTour(row: { tour_type?: string | null }): boolean {
 
 /** All published tours for the full catalog page (`/featured-tours`). */
 export async function getAllPublishedTours(): Promise<FeaturedTourCard[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const publishedTours = (select: string) =>
     supabase
@@ -163,7 +164,7 @@ export async function getAllPublishedTours(): Promise<FeaturedTourCard[]> {
 export async function getFeaturedTours(
   limit = MAX_FEATURED_TOURS,
 ): Promise<FeaturedTourCard[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const featuredQuery = (select: string) =>
     supabase
@@ -227,7 +228,7 @@ function formatTourDurationFromMatcher(
 }
 
 export async function getPackageBySlug(slug: string) {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: pkg, error } = await supabase
     .from('packages')
     .select('*')
@@ -239,7 +240,7 @@ export async function getPackageBySlug(slug: string) {
 }
 
 export async function getToursByCategory(categorySlug: string): Promise<Tour[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data: tours, error } = await supabase
     .from('tours')
@@ -324,7 +325,7 @@ export async function getSimilarTours(
     return tours.filter((tour) => tour.slug !== excludeSlug).slice(0, 3);
   }
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data: tours, error } = await supabase
     .from("tours")
     .select(`
@@ -388,7 +389,7 @@ export async function getPublishedTourOptions(): Promise<
     tour_type: string;
   }>
 > {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const OPTION_SELECT = `
       title,
       slug,
@@ -438,7 +439,7 @@ export async function getPublishedTourOptions(): Promise<
 }
 
 export async function getTourBySlug(tourSlug: string): Promise<Tour | null> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data: tours, error } = await supabase
     .from('tours')
@@ -551,7 +552,7 @@ export interface BlogPost {
 }
 
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data: post, error } = await supabase
     .from('posts')
@@ -593,7 +594,7 @@ export async function getRelatedBlogPosts(
   currentSlug: string,
   limit = 3,
 ): Promise<BlogPost[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const { data, error } = await supabase
     .from('posts')
@@ -642,7 +643,7 @@ export interface HeroImage {
 }
 
 export async function getHeroImages(activeOnly: boolean = false): Promise<HeroImage[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   let query = supabase
     .from('hero_images')
     .select('*')
@@ -729,7 +730,7 @@ export function filterLiveHappenings(events: NowHappening[]): NowHappening[] {
 }
 
 export async function getHappenings(): Promise<NowHappening[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("now_happenings")
     .select("*")
@@ -762,7 +763,7 @@ export interface TripOutlineMonth {
 }
 
 export async function getTripOutlineForYear(year: number): Promise<TripOutlineMonth[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("trip_year_outline")
     .select("id, year, month, title, body, description, image_url, book_url, card_type, accent_color, is_published, sort_order")

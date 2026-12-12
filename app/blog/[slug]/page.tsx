@@ -8,9 +8,14 @@ import { buildBlogArticleSchema, buildBreadcrumbSchema } from "../../lib/seo/sch
 import { buildPageMetadata } from "../../lib/seo/metadata";
 import { htmlToExcerpt } from "../../lib/htmlToText";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-export const fetchCache = "force-no-store";
+// Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
+// every visitor. Admin saves refresh it immediately (lib/revalidateSite).
+export const revalidate = 300;
+
+// Build each page on its first visit, then serve it from the cache.
+export function generateStaticParams() {
+  return [];
+}
 
 interface PageProps {
   params: Promise<{

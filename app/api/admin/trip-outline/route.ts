@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "../../../utils/supabase/server";
 import { getPublishedTourOptions } from "../../../lib/api";
 import { tourBookingHref } from "../../../lib/tourUrls";
+import { withSiteRevalidation } from "../../../lib/revalidateSite";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -85,7 +86,7 @@ function hasFixedSchedule(body: string | null | undefined): boolean {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const gate = await requireAdmin();
   if (!gate.ok) return gate.response;
 
@@ -214,7 +215,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDELETE(request: Request) {
   const gate = await requireAdmin();
   if (!gate.ok) return gate.response;
 
@@ -226,3 +227,6 @@ export async function DELETE(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }
+
+export const POST = withSiteRevalidation(handlePOST);
+export const DELETE = withSiteRevalidation(handleDELETE);
