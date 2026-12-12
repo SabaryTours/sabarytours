@@ -7,38 +7,16 @@ import TourLoader from "./TourLoader";
 import BlogPostCard, { type BlogCardPost } from "./BlogPostCard";
 import BlogFeaturedArticle from "./BlogFeaturedArticle";
 import BlogSearchBar from "./BlogSearchBar";
+import BlogLoadError from "./BlogLoadError";
 import { BLOG_CATEGORIES } from "../lib/blogCategories";
-import { resolveBlogImageUrl } from "../lib/blogImages";
-import { formatBlogHashtag, normalizeBlogTags } from "../lib/blogTags";
+import { formatBlogHashtag } from "../lib/blogTags";
+import { mapBlogCardRow } from "../lib/blogPosts";
+import { fetchBlogPosts } from "../lib/blogClient";
 
 const PAGE_SIZE = 6;
-// Card fields only (no article body), so loading every post for the section
-// previews stays light. Limiting it to the newest 60 made older categories
-// and their "See more" counts disappear from the blog page.
-const CARD_COLUMNS = "id, slug, title, image_url, view_count, comment_count, tags, category, summary, created_at";
-
-/** Hashtag links (/blog?tag=…) filter to posts carrying that tag. */
-function applyTagFilter<T extends { contains: (column: string, value: string[]) => T }>(request: T, tag: string): T {
-  return tag ? request.contains("tags", [tag]) : request;
-}
-
-function mapPostRow(row: Record<string, unknown>): BlogCardPost {
-  const slug = typeof row.slug === "string" ? row.slug : "";
-  return {
-    id: String(row.id),
-    slug,
-    title: typeof row.title === "string" ? row.title : "",
-    image: resolveBlogImageUrl(
-      typeof row.image_url === "string" ? row.image_url : null,
-      slug,
-    ),
-    views: typeof row.view_count === "number" ? row.view_count : 0,
-    comments: typeof row.comment_count === "number" ? row.comment_count : 0,
-    tags: normalizeBlogTags(Array.isArray(row.tags) ? row.tags.filter(Boolean) : []),
-    category: typeof row.category === "string" ? row.category : null,
-    excerpt: typeof row.summary === "string" ? row.summary : "",
-  };
-}
+// Every published post (card fields only) feeds the category sections, so
+// older categories and their "See more" counts don't drop off the page.
+const ALL_POSTS_LIMIT = 200;
 
 export default function BlogBrowse() {
   const searchParams = useSearchParams();
@@ -50,123 +28,76 @@ export default function BlogBrowse() {
   const [posts, setPosts] = useState<BlogCardPost[]>([]);
   const [featuredPost, setFeaturedPost] = useState<BlogCardPost | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  // Bumped by "Try again" to re-run every load below.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function loadFeatured() {
-      const { createClient } = await import("../utils/supabase/client");
-      const supabase = createClient();
-      const now = new Date().toISOString();
-
-      const { data } = await supabase
-        .from("posts")
-        .select("*")
-        .eq("status", "published")
-        .eq("is_featured", true)
-        .or(`featured_until.is.null,featured_until.gte.${now}`)
-        .order("featured_until", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (!cancelled && data) {
-        setFeaturedPost(mapPostRow(data));
-      } else if (!cancelled) {
-        setFeaturedPost(null);
-      }
-    }
-
-    loadFeatured();
+    fetchBlogPosts({ featured: true, limit: 1 })
+      .then((rows) => {
+        if (!cancelled) setFeaturedPost(rows[0] ? mapBlogCardRow(rows[0]) : null);
+      })
+      .catch(() => {
+        // The featured banner is optional; the list below reports errors.
+        if (!cancelled) setFeaturedPost(null);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (isSearching) {
       setSectionPosts([]);
       return;
     }
-
     let cancelled = false;
-
-    async function loadSectionPosts() {
-      const { createClient } = await import("../utils/supabase/client");
-      const supabase = createClient();
-
-      const { data, error } = await supabase
-        .from("posts")
-        .select(CARD_COLUMNS)
-        .eq("status", "published")
-        .order("created_at", { ascending: false });
-
-      if (cancelled) return;
-
-      if (error) {
-        console.error("Failed to fetch blog section previews:", error);
-        setSectionPosts([]);
-      } else {
-        setSectionPosts((data || []).map((row) => mapPostRow(row)));
-      }
-    }
-
-    loadSectionPosts();
+    fetchBlogPosts({ limit: ALL_POSTS_LIMIT })
+      .then((rows) => {
+        if (!cancelled) setSectionPosts(rows.map(mapBlogCardRow));
+      })
+      .catch(() => {
+        // Sections are extra; the "All posts" list below shows any error.
+        if (!cancelled) setSectionPosts([]);
+      });
     return () => {
       cancelled = true;
     };
-  }, [isSearching]);
+  }, [isSearching, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
+    setLoadMoreError(false);
+    setPage(0);
 
-    async function loadPosts() {
-      setLoading(true);
-      setPage(0);
-
-      const { createClient } = await import("../utils/supabase/client");
-      const supabase = createClient();
-
-      let request = supabase
-        .from("posts")
-        .select("*")
-        .eq("status", "published")
-        .order("created_at", { ascending: false });
-
-      if (queryFromUrl) {
-        const escaped = queryFromUrl.replace(/[%_]/g, "\\$&");
-        request = request.or(
-          `title.ilike.%${escaped}%,summary.ilike.%${escaped}%,content.ilike.%${escaped}%`,
-        );
-      }
-
-      request = applyTagFilter(request, tagFromUrl);
-
-      const { data, error } = await request.range(0, PAGE_SIZE - 1);
-
-      if (cancelled) return;
-
-      if (error) {
+    fetchBlogPosts({ q: queryFromUrl, tag: tagFromUrl, limit: PAGE_SIZE })
+      .then((rows) => {
+        if (cancelled) return;
+        setPosts(rows.map(mapBlogCardRow));
+        setHasMore(rows.length === PAGE_SIZE);
+      })
+      .catch((error) => {
+        if (cancelled) return;
         console.error("Failed to fetch blog posts:", error);
         setPosts([]);
         setHasMore(false);
-      } else {
-        const mapped = (data || []).map((row) => mapPostRow(row));
-        setPosts(mapped);
-        setHasMore((data || []).length === PAGE_SIZE);
-      }
+        setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-      setLoading(false);
-    }
-
-    loadPosts();
     return () => {
       cancelled = true;
     };
-  }, [queryFromUrl, tagFromUrl]);
+  }, [queryFromUrl, tagFromUrl, reloadKey]);
 
   const sectionGroups = useMemo(() => {
     if (isSearching) return [];
@@ -184,38 +115,41 @@ export default function BlogBrowse() {
   const handleLoadMore = async () => {
     const nextPage = page + 1;
     setLoadingMore(true);
-
-    const { createClient } = await import("../utils/supabase/client");
-    const supabase = createClient();
-    const from = nextPage * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
-
-    let request = supabase
-      .from("posts")
-      .select("*")
-      .eq("status", "published")
-      .order("created_at", { ascending: false });
-
-    if (queryFromUrl) {
-      const escaped = queryFromUrl.replace(/[%_]/g, "\\$&");
-      request = request.or(
-        `title.ilike.%${escaped}%,summary.ilike.%${escaped}%,content.ilike.%${escaped}%`,
-      );
-    }
-
-    request = applyTagFilter(request, tagFromUrl);
-
-    const { data, error } = await request.range(from, to);
-
-    if (!error && data) {
-      const mapped = data.map((row) => mapPostRow(row));
-      setPosts((prev) => [...prev, ...mapped]);
-      setHasMore(data.length === PAGE_SIZE);
+    setLoadMoreError(false);
+    try {
+      const rows = await fetchBlogPosts({
+        q: queryFromUrl,
+        tag: tagFromUrl,
+        offset: nextPage * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      });
+      setPosts((prev) => [...prev, ...rows.map(mapBlogCardRow)]);
+      setHasMore(rows.length === PAGE_SIZE);
       setPage(nextPage);
+    } catch (error) {
+      console.error("Failed to load more blog posts:", error);
+      setLoadMoreError(true);
+    } finally {
+      setLoadingMore(false);
     }
-
-    setLoadingMore(false);
   };
+
+  const loadMoreButton = (label: string) =>
+    hasMore ? (
+      <div className="flex flex-col items-center gap-2">
+        {loadMoreError ? (
+          <p className="text-sm text-red-600 font-sans">Couldn&apos;t load more posts. Please try again.</p>
+        ) : null}
+        <button
+          type="button"
+          onClick={handleLoadMore}
+          disabled={loadingMore}
+          className="px-6 py-3 rounded-xl bg-[#ff5e00] text-white font-sans font-semibold hover:bg-[#e55500] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+        >
+          {loadingMore ? "Loading..." : loadMoreError ? "Try again" : label}
+        </button>
+      </div>
+    ) : null;
 
   return (
     <div className="space-y-8">
@@ -227,6 +161,8 @@ export default function BlogBrowse() {
         <div className="flex justify-center items-center py-12">
           <TourLoader />
         </div>
+      ) : loadError ? (
+        <BlogLoadError onRetry={() => setReloadKey((key) => key + 1)} />
       ) : posts.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center font-sans">
           {isSearching ? (
@@ -264,18 +200,7 @@ export default function BlogBrowse() {
               <BlogPostCard key={post.id} post={post} compact />
             ))}
           </div>
-          {hasMore ? (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-                className="px-6 py-3 rounded-xl bg-[#ff5e00] text-white font-sans font-semibold hover:bg-[#e55500] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-              >
-                {loadingMore ? "Loading..." : "Load more results"}
-              </button>
-            </div>
-          ) : null}
+          {loadMoreButton("Load more results")}
         </>
       ) : (
         <div className="space-y-12">
@@ -325,18 +250,7 @@ export default function BlogBrowse() {
                 <BlogPostCard key={post.id} post={post} compact />
               ))}
             </div>
-            {hasMore ? (
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleLoadMore}
-                  disabled={loadingMore}
-                  className="px-6 py-3 rounded-xl bg-[#ff5e00] text-white font-sans font-semibold hover:bg-[#e55500] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-                >
-                  {loadingMore ? "Loading..." : "Load older blogs"}
-                </button>
-              </div>
-            ) : null}
+            {loadMoreButton("Load older blogs")}
           </section>
         </div>
       )}

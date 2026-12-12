@@ -6,28 +6,11 @@ import { ArrowLeft01Icon } from "hugeicons-react";
 import BlogPostCard, { type BlogCardPost } from "../components/BlogPostCard";
 import TourLoader from "../components/TourLoader";
 import Footer from "../components/Footer";
-import { resolveBlogImageUrl } from "../lib/blogImages";
-import { normalizeBlogTags } from "../lib/blogTags";
+import BlogLoadError from "../components/BlogLoadError";
+import { mapBlogCardRow } from "../lib/blogPosts";
+import { fetchBlogPosts } from "../lib/blogClient";
 
 const PAGE_SIZE = 9;
-
-function mapPostRow(row: Record<string, unknown>): BlogCardPost {
-  const slug = typeof row.slug === "string" ? row.slug : "";
-  return {
-    id: String(row.id),
-    slug,
-    title: typeof row.title === "string" ? row.title : "",
-    image: resolveBlogImageUrl(
-      typeof row.image_url === "string" ? row.image_url : null,
-      slug,
-    ),
-    views: typeof row.view_count === "number" ? row.view_count : 0,
-    comments: typeof row.comment_count === "number" ? row.comment_count : 0,
-    tags: normalizeBlogTags(Array.isArray(row.tags) ? row.tags.filter(Boolean) : []),
-    category: typeof row.category === "string" ? row.category : null,
-    excerpt: typeof row.summary === "string" ? row.summary : "",
-  };
-}
 
 interface BlogCategoryPageProps {
   slug: string;
@@ -41,71 +24,55 @@ export default function BlogCategoryPage({ slug, label, description }: BlogCateg
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  // Bumped by "Try again" to reload.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
+    setLoadMoreError(false);
+    setPage(0);
 
-    async function loadPosts() {
-      setLoading(true);
-      setPage(0);
-
-      const { createClient } = await import("../utils/supabase/client");
-      const supabase = createClient();
-
-      const { data, error } = await supabase
-        .from("posts")
-        .select("*")
-        .eq("status", "published")
-        .eq("category", slug)
-        .order("created_at", { ascending: false })
-        .range(0, PAGE_SIZE - 1);
-
-      if (cancelled) return;
-
-      if (error) {
+    fetchBlogPosts({ category: slug, limit: PAGE_SIZE })
+      .then((rows) => {
+        if (cancelled) return;
+        setPosts(rows.map(mapBlogCardRow));
+        setHasMore(rows.length === PAGE_SIZE);
+      })
+      .catch((error) => {
+        if (cancelled) return;
         console.error("Failed to fetch category posts:", error);
         setPosts([]);
         setHasMore(false);
-      } else {
-        const mapped = (data || []).map((row) => mapPostRow(row));
-        setPosts(mapped);
-        setHasMore((data || []).length === PAGE_SIZE);
-      }
+        setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-      setLoading(false);
-    }
-
-    loadPosts();
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, reloadKey]);
 
   const handleLoadMore = async () => {
     const nextPage = page + 1;
     setLoadingMore(true);
-
-    const { createClient } = await import("../utils/supabase/client");
-    const supabase = createClient();
-    const from = nextPage * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
-
-    const { data, error } = await supabase
-      .from("posts")
-      .select("*")
-      .eq("status", "published")
-      .eq("category", slug)
-      .order("created_at", { ascending: false })
-      .range(from, to);
-
-    if (!error && data) {
-      const mapped = data.map((row) => mapPostRow(row));
-      setPosts((prev) => [...prev, ...mapped]);
-      setHasMore(data.length === PAGE_SIZE);
+    setLoadMoreError(false);
+    try {
+      const rows = await fetchBlogPosts({ category: slug, offset: nextPage * PAGE_SIZE, limit: PAGE_SIZE });
+      setPosts((prev) => [...prev, ...rows.map(mapBlogCardRow)]);
+      setHasMore(rows.length === PAGE_SIZE);
       setPage(nextPage);
+    } catch (error) {
+      console.error("Failed to load more category posts:", error);
+      setLoadMoreError(true);
+    } finally {
+      setLoadingMore(false);
     }
-
-    setLoadingMore(false);
   };
 
   return (
@@ -136,6 +103,8 @@ export default function BlogCategoryPage({ slug, label, description }: BlogCateg
           <div className="flex justify-center items-center py-12">
             <TourLoader />
           </div>
+        ) : loadError ? (
+          <BlogLoadError onRetry={() => setReloadKey((key) => key + 1)} />
         ) : posts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center font-sans">
             <p className="text-gray-700 font-bold">No posts in this category yet.</p>
@@ -149,14 +118,17 @@ export default function BlogCategoryPage({ slug, label, description }: BlogCateg
               ))}
             </div>
             {hasMore ? (
-              <div className="flex justify-center">
+              <div className="flex flex-col items-center gap-2">
+                {loadMoreError ? (
+                  <p className="text-sm text-red-600 font-sans">Couldn&apos;t load more posts. Please try again.</p>
+                ) : null}
                 <button
                   type="button"
                   onClick={handleLoadMore}
                   disabled={loadingMore}
                   className="px-6 py-3 rounded-xl bg-[#ff5e00] text-white font-sans font-semibold hover:bg-[#e55500] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                 >
-                  {loadingMore ? "Loading..." : "Load more posts"}
+                  {loadingMore ? "Loading..." : loadMoreError ? "Try again" : "Load more posts"}
                 </button>
               </div>
             ) : null}
