@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import TourLoader from "./TourLoader";
 import BlogPostCard, { type BlogCardPost } from "./BlogPostCard";
@@ -8,10 +9,18 @@ import BlogFeaturedArticle from "./BlogFeaturedArticle";
 import BlogSearchBar from "./BlogSearchBar";
 import { BLOG_CATEGORIES } from "../lib/blogCategories";
 import { resolveBlogImageUrl } from "../lib/blogImages";
-import { normalizeBlogTags } from "../lib/blogTags";
+import { formatBlogHashtag, normalizeBlogTags } from "../lib/blogTags";
 
 const PAGE_SIZE = 6;
-const SECTION_PREVIEW_LIMIT = 60;
+// Card fields only (no article body), so loading every post for the section
+// previews stays light. Limiting it to the newest 60 made older categories
+// and their "See more" counts disappear from the blog page.
+const CARD_COLUMNS = "id, slug, title, image_url, view_count, comment_count, tags, category, summary, created_at";
+
+/** Hashtag links (/blog?tag=…) filter to posts carrying that tag. */
+function applyTagFilter<T extends { contains: (column: string, value: string[]) => T }>(request: T, tag: string): T {
+  return tag ? request.contains("tags", [tag]) : request;
+}
 
 function mapPostRow(row: Record<string, unknown>): BlogCardPost {
   const slug = typeof row.slug === "string" ? row.slug : "";
@@ -34,7 +43,8 @@ function mapPostRow(row: Record<string, unknown>): BlogCardPost {
 export default function BlogBrowse() {
   const searchParams = useSearchParams();
   const queryFromUrl = searchParams.get("q")?.trim() || "";
-  const isSearching = Boolean(queryFromUrl);
+  const tagFromUrl = searchParams.get("tag")?.replace(/^#+/, "").trim() || "";
+  const isSearching = Boolean(queryFromUrl) || Boolean(tagFromUrl);
 
   const [sectionPosts, setSectionPosts] = useState<BlogCardPost[]>([]);
   const [posts, setPosts] = useState<BlogCardPost[]>([]);
@@ -90,10 +100,9 @@ export default function BlogBrowse() {
 
       const { data, error } = await supabase
         .from("posts")
-        .select("*")
+        .select(CARD_COLUMNS)
         .eq("status", "published")
-        .order("created_at", { ascending: false })
-        .range(0, SECTION_PREVIEW_LIMIT - 1);
+        .order("created_at", { ascending: false });
 
       if (cancelled) return;
 
@@ -134,6 +143,8 @@ export default function BlogBrowse() {
         );
       }
 
+      request = applyTagFilter(request, tagFromUrl);
+
       const { data, error } = await request.range(0, PAGE_SIZE - 1);
 
       if (cancelled) return;
@@ -155,7 +166,7 @@ export default function BlogBrowse() {
     return () => {
       cancelled = true;
     };
-  }, [queryFromUrl]);
+  }, [queryFromUrl, tagFromUrl]);
 
   const sectionGroups = useMemo(() => {
     if (isSearching) return [];
@@ -192,6 +203,8 @@ export default function BlogBrowse() {
       );
     }
 
+    request = applyTagFilter(request, tagFromUrl);
+
     const { data, error } = await request.range(from, to);
 
     if (!error && data) {
@@ -218,7 +231,9 @@ export default function BlogBrowse() {
         <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center font-sans">
           {isSearching ? (
             <>
-              <p className="text-gray-700 font-bold">No posts matched your search.</p>
+              <p className="text-gray-700 font-bold">
+                {tagFromUrl ? `No posts are tagged ${formatBlogHashtag(tagFromUrl)} yet.` : "No posts matched your search."}
+              </p>
               <p className="mt-2 text-sm text-gray-500">Try another keyword or browse all posts below.</p>
             </>
           ) : (
@@ -231,7 +246,18 @@ export default function BlogBrowse() {
       ) : isSearching ? (
         <>
           <p className="text-sm text-gray-600 font-sans">
-            Showing results for <span className="font-bold text-[#222]">&ldquo;{queryFromUrl}&rdquo;</span>
+            {tagFromUrl ? (
+              <>
+                Posts tagged <span className="font-bold text-[#222]">{formatBlogHashtag(tagFromUrl)}</span>
+                {queryFromUrl ? <> matching &ldquo;{queryFromUrl}&rdquo;</> : null}
+                {" · "}
+                <Link href="/blog" className="font-bold text-[#ff5e00] hover:text-[#e55500]">Show all posts</Link>
+              </>
+            ) : (
+              <>
+                Showing results for <span className="font-bold text-[#222]">&ldquo;{queryFromUrl}&rdquo;</span>
+              </>
+            )}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {posts.map((post) => (

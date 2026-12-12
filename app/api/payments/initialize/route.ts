@@ -7,6 +7,7 @@ import {
   stableStringify,
 } from "../../../lib/serverBookingPricing";
 import { validateScheduledTour } from "../../../lib/scheduledTours";
+import { getSiteUrl } from "../../../lib/seo/site";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -27,7 +28,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+    // Where Paystack sends customers back after the hosted (redirect) checkout.
+    // Falling back to localhost sent live customers to a dead page if the env
+    // var was missing, so booking verification never ran.
+    const baseUrl =
+      process.env.NODE_ENV === "production" ? getSiteUrl() : process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
     const tourSlug = typeof metadata?.tourSlug === "string" ? metadata.tourSlug.trim() : "";
     const tourId =
       metadata?.tourId != null && String(metadata.tourId).trim() !== ""
