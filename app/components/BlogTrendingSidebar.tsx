@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EyeIcon } from "hugeicons-react";
 import TourLoader from "./TourLoader";
+import BlogLoadError from "./BlogLoadError";
+import { fetchBlogPosts } from "../lib/blogClient";
 
 interface PostRow {
   id: string;
@@ -66,57 +68,59 @@ export default function BlogTrendingSidebar() {
   const [ghanaNews, setGhanaNews] = useState<PostRow[]>([]);
   const [travelHacks, setTravelHacks] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  // Bumped by "Try again" to reload.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const load = async () => {
-      const { createClient } = await import("../utils/supabase/client");
-      const supabase = createClient();
+    let cancelled = false;
 
-      const postSelect = "id, title, slug, view_count, summary, created_at";
+    Promise.all([
+      fetchBlogPosts({ sort: "views", limit: 5 }),
+      fetchBlogPosts({ limit: 5 }),
+      fetchBlogPosts({ category: ["events-festivals", "ghana-culture-history", "ghana-travel-guides"], limit: 5 }),
+      fetchBlogPosts({ category: "travel-tips-hacks", limit: 5 }),
+    ])
+      .then(([trendingRows, latestRows, ghanaNewsRows, travelHacksRows]) => {
+        if (cancelled) return;
+        setTrending(trendingRows as unknown as PostRow[]);
+        setLatest(latestRows as unknown as PostRow[]);
+        setGhanaNews(ghanaNewsRows as unknown as PostRow[]);
+        setTravelHacks(travelHacksRows as unknown as PostRow[]);
+      })
+      .catch((error) => {
+        console.error("Failed to load blog sidebar:", error);
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-      const [trendingRes, latestRes, ghanaNewsRes, travelHacksRes] = await Promise.all([
-        supabase
-          .from("posts")
-          .select(postSelect)
-          .eq("status", "published")
-          .order("view_count", { ascending: false })
-          .limit(5),
-        supabase
-          .from("posts")
-          .select(postSelect)
-          .eq("status", "published")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase
-          .from("posts")
-          .select(postSelect)
-          .eq("status", "published")
-          .in("category", ["events-festivals", "ghana-culture-history", "ghana-travel-guides"])
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase
-          .from("posts")
-          .select(postSelect)
-          .eq("status", "published")
-          .eq("category", "travel-tips-hacks")
-          .order("created_at", { ascending: false })
-          .limit(5),
-      ]);
-
-      setTrending((trendingRes.data as PostRow[]) || []);
-      setLatest((latestRes.data as PostRow[]) || []);
-      setGhanaNews((ghanaNewsRes.data as PostRow[]) || []);
-      setTravelHacks((travelHacksRes.data as PostRow[]) || []);
-      setLoading(false);
+    return () => {
+      cancelled = true;
     };
-    load();
-  }, []);
+  }, [reloadKey]);
 
   if (loading) {
     return (
       <div className="py-8 flex justify-center">
         <TourLoader />
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <aside className="font-sans">
+        <BlogLoadError
+          compact
+          onRetry={() => {
+            setLoadError(false);
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      </aside>
     );
   }
 
