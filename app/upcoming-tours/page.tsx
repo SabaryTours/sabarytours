@@ -2,8 +2,7 @@ import Link from "next/link";
 import Footer from "../components/Footer";
 import UpcomingTourCard, { type UpcomingTourCardData } from "../components/UpcomingTourCard";
 import { getTripOutlineForYear } from "../lib/api";
-import { parseTripOutlineBody } from "../lib/tripOutline";
-import { resolveTripOutlineBookUrl } from "../lib/tourUrls";
+import { buildUpcomingTourCard, upcomingTripOutlineRows } from "../lib/upcomingTourCards";
 
 // Cached and rebuilt at most every 5 minutes (ISR) instead of rendering for
 // every visitor. Admin saves refresh it immediately (lib/revalidateSite).
@@ -31,7 +30,8 @@ export default async function UpcomingToursPage() {
   const rows = await getTripOutlineForYear(year);
   const byMonth = new Map<number, typeof rows>();
 
-  rows.forEach((r) => {
+  // Tours whose date (or month) has passed are not "upcoming".
+  upcomingTripOutlineRows(rows).forEach((r) => {
     const existing = byMonth.get(r.month) || [];
     existing.push(r);
     byMonth.set(r.month, existing);
@@ -40,35 +40,9 @@ export default async function UpcomingToursPage() {
   const months = Array.from({ length: 12 }, (_, i) => {
     const month = i + 1;
     const monthRows = byMonth.get(month) || [];
-    const cards: UpcomingTourCardData[] = monthRows.map((row, index) => {
-      const meta = parseTripOutlineBody(row.body || "");
-      const bookUrl = resolveTripOutlineBookUrl({
-        title: row.title,
-        tour_slug: meta.tour_slug,
-        book_url: row.book_url || meta.book_url,
-        date: meta.date,
-        time: meta.time,
-        pickup: meta.pickup,
-        schedule_id: row.id,
-      });
-
-      return {
-        key: row.id || `${month}-${index}`,
-        title: row.title?.trim() || `${MONTH_LABELS[i]} Featured Tour`,
-        description: row.description || meta.description || "",
-        image_url: row.image_url || meta.image_url || "",
-        book_url: bookUrl,
-        card_type: row.card_type || meta.card_type || "upcoming",
-        date: meta.date || "",
-        inclusions: meta.inclusions || "",
-        price: meta.price || "",
-        seats_remaining: meta.seats_remaining ?? null,
-        total_seats: meta.total_seats ?? null,
-        show_seats: meta.show_seats === true,
-        details: meta.details || "",
-        accent_color: row.accent_color || "#ff5e00",
-      };
-    });
+    const cards: UpcomingTourCardData[] = monthRows.map((row, index) =>
+      buildUpcomingTourCard(row, `${MONTH_LABELS[i]} Featured Tour`, index),
+    );
 
     return {
       month,

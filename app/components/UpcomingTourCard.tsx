@@ -73,7 +73,7 @@ export default function UpcomingTourCard({
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-        <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+        <div className={`absolute left-3 top-3 flex flex-wrap gap-2 ${card.price ? "right-28" : "right-3"}`}>
           {monthLabel ? (
             <span
               className="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide font-sans text-white shadow-sm"
@@ -91,12 +91,13 @@ export default function UpcomingTourCard({
         </div>
 
         {card.price ? (
-          <div className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1.5 text-sm font-bold font-sans text-[#ff5e00] shadow-md">
+          // Top-right, so long titles along the bottom never run into it.
+          <div className="absolute top-3 right-3 max-w-[7rem] truncate rounded-full bg-white/95 px-3 py-1.5 text-sm font-bold font-sans text-[#ff5e00] shadow-md">
             {card.price}
           </div>
         ) : null}
 
-        <div className="absolute bottom-3 left-3 right-16">
+        <div className="absolute bottom-3 left-3 right-3">
           <h3
             className="text-lg sm:text-xl text-white uppercase leading-tight drop-shadow-md line-clamp-2"
             style={{ fontFamily: "var(--font-unlimited-pie)", textShadow: "0 2px 8px rgba(0,0,0,0.45)" }}

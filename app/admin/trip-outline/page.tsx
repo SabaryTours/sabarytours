@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { buildTripOutlineBody, parseTripOutlineBody } from "../../lib/tripOutline";
+import {
+  buildTripOutlineBody,
+  formatTourDate,
+  isTripOutlineCardPast,
+  isTripOutlineDateInOtherMonth,
+  parseTripOutlineBody,
+} from "../../lib/tripOutline";
 import { tourBookingHref } from "../../lib/tourUrls";
 
 const MONTH_LABELS = [
@@ -427,6 +433,17 @@ export default function AdminTripOutlinePage() {
                               onChange={(e) => updateCard(month, cardIndex, { date: e.target.value })}
                               className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-sans"
                             />
+                            {card.date && isTripOutlineDateInOtherMonth(card, year, month) ? (
+                              <p className="md:col-span-2 -mt-1 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800 font-sans">
+                                This date ({formatTourDate(card.date)}) is not in this month. Change the date, or add the
+                                card under the right month.
+                              </p>
+                            ) : null}
+                            {isTripOutlineCardPast(card, year, month) ? (
+                              <p className="md:col-span-2 -mt-1 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-600 font-sans">
+                                This tour is in the past, so it is hidden from the website.
+                              </p>
+                            ) : null}
                             <input
                               type="text"
                               placeholder="Price, e.g. GHS 450"

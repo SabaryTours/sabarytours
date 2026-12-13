@@ -81,3 +81,54 @@ export function buildTripOutlineBody(meta: TripOutlineCardMeta): string | null {
     details,
   });
 }
+
+const MONTH_NAMES_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Today's date in Ghana (UTC, no daylight saving) as YYYY-MM-DD. */
+export function todayInGhana(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+function parseIsoDate(date: string | undefined): { y: number; m: number; d: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((date || "").trim());
+  if (!match) return null;
+  return { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) };
+}
+
+/** "2026-09-05" + "10:00" -> "Sat, 5 Sep 2026 · 10:00". Unknown formats are returned as typed. */
+export function formatTourDate(date: string | undefined, time?: string): string {
+  const raw = (date || "").trim();
+  const parts = parseIsoDate(raw);
+  if (!parts) return raw;
+  const weekday = WEEKDAYS_SHORT[new Date(Date.UTC(parts.y, parts.m - 1, parts.d)).getUTCDay()];
+  const label = `${weekday}, ${parts.d} ${MONTH_NAMES_SHORT[parts.m - 1]} ${parts.y}`;
+  const cleanTime = (time || "").trim();
+  return cleanTime ? `${label} · ${cleanTime}` : label;
+}
+
+/**
+ * A calendar card is over when its fixed date has passed, or (with no date)
+ * when its whole month has passed. Over cards are hidden from the site: they
+ * aren't upcoming, and their booking link would pre-fill a past date.
+ */
+export function isTripOutlineCardPast(
+  meta: Pick<TripOutlineCardMeta, "date">,
+  year: number,
+  month: number,
+  today: string = todayInGhana(),
+): boolean {
+  if (parseIsoDate(meta.date)) return (meta.date || "").trim() < today;
+  const t = parseIsoDate(today)!;
+  return year < t.y || (year === t.y && month < t.m);
+}
+
+/** True when a card's fixed date falls outside the month it is filed under. */
+export function isTripOutlineDateInOtherMonth(
+  meta: Pick<TripOutlineCardMeta, "date">,
+  year: number,
+  month: number,
+): boolean {
+  const parts = parseIsoDate(meta.date);
+  return Boolean(parts && (parts.y !== year || parts.m !== month));
+}
