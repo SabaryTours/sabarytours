@@ -8,6 +8,12 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+/** True when the database hasn't had the ends_on migration yet. */
+function isMissingEndsOnColumn(error: { message?: string } | null): boolean {
+  const message = error?.message || "";
+  return /ends_on/i.test(message) && /(schema cache|does not exist|column)/i.test(message);
+}
+
 async function handlePATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> | { id: string } }
@@ -34,14 +40,19 @@ async function handlePATCH(
 
     const resolvedParams = params instanceof Promise ? await params : params;
     const { id } = resolvedParams;
-    const updates = await request.json();
+    const updates = (await request.json()) as Record<string, unknown>;
 
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from("now_happenings")
       .update(updates)
       .eq("id", id)
       .select()
       .single();
+    if (isMissingEndsOnColumn(error)) {
+      // Not migrated yet: save without the date rather than failing.
+      delete updates.ends_on;
+      ({ data, error } = await supabaseAdmin.from("now_happenings").update(updates).eq("id", id).select().single());
+    }
 
     if (error) throw error;
 

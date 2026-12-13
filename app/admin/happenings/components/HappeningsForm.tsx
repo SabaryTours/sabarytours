@@ -14,6 +14,7 @@ export default function HappeningsForm({ initialData }: HappeningsFormProps) {
     status: initialData?.status || "ongoing",
     image_url: initialData?.image_url || "",
     link_url: initialData?.link_url || "",
+    ends_on: initialData?.ends_on || "",
     is_active: initialData?.is_active ?? true,
     sort_order:
       typeof initialData?.sort_order === "number" ? initialData.sort_order : 0,
@@ -84,6 +85,7 @@ export default function HappeningsForm({ initialData }: HappeningsFormProps) {
         status: formData.status,
         image_url: formData.image_url.trim(),
         link_url: formData.link_url.trim() || null,
+        ends_on: formData.ends_on || null,
         is_active: formData.is_active,
         sort_order: Number.isFinite(formData.sort_order)
           ? formData.sort_order
@@ -159,6 +161,22 @@ export default function HappeningsForm({ initialData }: HappeningsFormProps) {
             </select>
           </div>
 
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 font-sans mb-1">
+              Show on the website until (optional)
+            </label>
+            <input
+              type="date"
+              name="ends_on"
+              value={formData.ends_on}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#ff5e00] outline-none font-sans text-black"
+            />
+            <p className="text-xs text-gray-400 mt-1 font-sans">
+              After this day the card disappears from the homepage on its own. Leave empty to keep it until you switch it off.
+            </p>
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-gray-700 font-sans mb-1">
               Sort Order
@@ -220,7 +238,7 @@ export default function HappeningsForm({ initialData }: HappeningsFormProps) {
             placeholder="https://youtube.com/..."
           />
           <p className="text-xs text-gray-400 mt-1 font-sans">
-            If provided, clicking the card will open this link in a new tab.
+            If provided, clicking the card opens this link in a new tab. Without one, the card links to the Upcoming Tours page.
           </p>
         </div>
 

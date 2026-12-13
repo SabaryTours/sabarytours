@@ -6,6 +6,11 @@ interface WhatsHappeningProps {
   events: NowHappening[];
 }
 
+const statusLabel: Record<string, string> = {
+  ongoing: "Happening now",
+  upcoming: "Coming up",
+};
+
 const statusDotColor: Record<string, string> = {
   ongoing: "#FF0000",
   upcoming: "#FF5E00",
@@ -110,7 +115,7 @@ export default function WhatsHappening({ events }: WhatsHappeningProps) {
                     />
                   </div>
                   <span className="text-[#222] text-[12px] font-bold leading-none">
-                    {event.status.toUpperCase()}
+                    {(statusLabel[event.status] || event.status).toUpperCase()}
                   </span>
                 </div>
                 
@@ -122,20 +127,21 @@ export default function WhatsHappening({ events }: WhatsHappeningProps) {
             </div>
             );
 
-            return event.link_url ? (
+            // Every card leads somewhere: its own link (e.g. a YouTube video,
+            // opened in a new tab) or, by default, the upcoming tours page.
+            const href = event.link_url?.trim() || "/upcoming-tours";
+            const isExternal = /^https?:\/\//i.test(href) && !/^https?:\/\/(www\.)?sabarytours\.com/i.test(href);
+
+            return (
               <Link
                 key={event.id}
-                href={event.link_url}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={href}
+                {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                aria-label={`${event.name}: ${statusLabel[event.status] || event.status}`}
                 className="transition-transform hover:scale-[1.02]"
               >
                 {cardContent}
               </Link>
-            ) : (
-              <div key={event.id} className="transition-transform hover:scale-[1.02]">
-                {cardContent}
-              </div>
             );
           })}
         </div>
