@@ -719,6 +719,30 @@ export interface NowHappening {
   is_active: boolean;
   sort_order: number;
   created_at?: string;
+  /** Last day to show it (YYYY-MM-DD); null = until switched off. */
+  ends_on?: string | null;
+}
+
+/**
+ * Entries still worth showing: active, ongoing/upcoming, not past their
+ * "show until" day, and one card per name (two "Cape Coast Tour" cards, one
+ * ongoing and one upcoming, read as a mistake; the ongoing one wins).
+ */
+export function liveHappeningsForDisplay(events: NowHappening[], today: string): NowHappening[] {
+  const live = events.filter(
+    (event) =>
+      event.is_active &&
+      (event.status === "ongoing" || event.status === "upcoming") &&
+      !(event.ends_on && event.ends_on < today),
+  );
+  // Pick one entry per name, preferring "ongoing"; keep the admin's order.
+  const winner = new Map<string, NowHappening>();
+  for (const event of live) {
+    const key = event.name.trim().toLowerCase();
+    const current = winner.get(key);
+    if (!current || (current.status !== "ongoing" && event.status === "ongoing")) winner.set(key, event);
+  }
+  return live.filter((event) => winner.get(event.name.trim().toLowerCase()) === event);
 }
 
 export function filterLiveHappenings(events: NowHappening[]): NowHappening[] {
@@ -744,7 +768,7 @@ export async function getHappenings(): Promise<NowHappening[]> {
     return [];
   }
 
-  return data as NowHappening[];
+  return liveHappeningsForDisplay(data as NowHappening[], new Date().toISOString().slice(0, 10));
 }
 
 export interface TripOutlineMonth {

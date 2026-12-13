@@ -47,6 +47,12 @@ export async function GET() {
   }
 }
 
+/** True when the database hasn't had the ends_on migration yet. */
+function isMissingEndsOnColumn(error: { message?: string } | null): boolean {
+  const message = error?.message || "";
+  return /ends_on/i.test(message) && /(schema cache|does not exist|column)/i.test(message);
+}
+
 async function handlePOST(request: Request) {
   try {
     const supabase = await createServerClient();
@@ -68,7 +74,7 @@ async function handlePOST(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const { name, status, image_url, link_url, is_active, sort_order } =
+    const { name, status, image_url, link_url, ends_on, is_active, sort_order } =
       await request.json();
 
     if (!name || !image_url) {
@@ -78,18 +84,22 @@ async function handlePOST(request: Request) {
       );
     }
 
-    const { data, error } = await supabaseAdmin
-      .from("now_happenings")
-      .insert({
-        name,
-        status: status || "ongoing",
-        image_url,
-        link_url: link_url || null,
-        is_active: is_active ?? true,
-        sort_order: sort_order ?? 0,
-      })
-      .select()
-      .single();
+    const row: Record<string, unknown> = {
+      name,
+      status: status || "ongoing",
+      image_url,
+      link_url: link_url || null,
+      ends_on: ends_on || null,
+      is_active: is_active ?? true,
+      sort_order: sort_order ?? 0,
+    };
+
+    let { data, error } = await supabaseAdmin.from("now_happenings").insert(row).select().single();
+    if (isMissingEndsOnColumn(error)) {
+      // Not migrated yet: save without the date rather than failing.
+      delete row.ends_on;
+      ({ data, error } = await supabaseAdmin.from("now_happenings").insert(row).select().single());
+    }
 
     if (error) throw error;
 

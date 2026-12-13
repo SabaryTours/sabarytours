@@ -18,6 +18,7 @@ import { safeImageUrl } from "../lib/safeImageUrl";
 import ShareButtons from "../components/ShareButtons";
 import TourViewTracker from "../components/TourViewTracker";
 import { tourDetailHref } from "../lib/tourUrls";
+import { resolveTourMap } from "../lib/mapEmbed";
 import type { TourDeparture } from "../lib/scheduledTours";
 
 interface TourDetailPageProps {
@@ -53,6 +54,7 @@ export default function TourDetailPage({
     tour.languages && tour.languages.length > 0 ? tour.languages : ["English"];
   const exclusions = tour.exclusions && tour.exclusions.length > 0 ? tour.exclusions : [];
   const whatToBring = tour.whatToBring && tour.whatToBring.length > 0 ? tour.whatToBring : [];
+  const tourMap = resolveTourMap(tour.map_url);
   const list = tour.price_tiers ?? [];
   const pricingBase =
     list.length > 0 ? inferTierCurrency(list[0], list) : "GHS";
@@ -316,29 +318,36 @@ export default function TourDetailPage({
             </section>
           )}
 
-          {/* Map Section */}
-          <section>
-            <h2 className="text-2xl font-bold font-sans text-gray-900 mb-6 uppercase flex items-center gap-2" style={{ fontFamily: 'var(--font-unlimited-pie)'}}>
-              <Location01Icon /> Tour Location
-            </h2>
-            <div className="w-full h-[400px] rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 relative shadow-inner">
-              {tour.map_url ? (
-                <iframe
-                  width="100%"
-                  height="100%"
-                  frameBorder="0"
-                  style={{ border: 0 }}
-                  src={tour.map_url}
-                  allowFullScreen
-                ></iframe>
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
-                  <Location01Icon size={48} className="mb-2 opacity-50" />
-                  <p className="font-sans font-medium">Map view not available for this location</p>
+          {/* Map Section: only when the tour has a location */}
+          {tourMap && (
+            <section>
+              <h2 className="text-2xl font-bold font-sans text-gray-900 mb-6 uppercase flex items-center gap-2" style={{ fontFamily: 'var(--font-unlimited-pie)'}}>
+                <Location01Icon /> Tour Location
+              </h2>
+              {tourMap.embedUrl ? (
+                <div className="w-full h-[300px] sm:h-[400px] rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 relative shadow-inner">
+                  <iframe
+                    title={`Map: ${tour.title}`}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    src={tourMap.embedUrl}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  ></iframe>
                 </div>
-              )}
-            </div>
-          </section>
+              ) : null}
+              <a
+                href={tourMap.openUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-[#0060cc] hover:text-[#ff5e00] font-sans"
+              >
+                <Location01Icon size={16} /> Open in Google Maps
+              </a>
+            </section>
+          )}
 
           {/* FAQs */}
           {tour.faq && tour.faq.length > 0 && (

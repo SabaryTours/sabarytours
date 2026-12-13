@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { TripOutlineMonth } from "../lib/api";
 import { parseTripOutlineBody } from "../lib/tripOutline";
-import { resolveTripOutlineBookUrl } from "../lib/tourUrls";
+import { buildUpcomingTourCard, upcomingTripOutlineRows } from "../lib/upcomingTourCards";
 import UpcomingTourCard, { type UpcomingTourCardData } from "./UpcomingTourCard";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,38 +13,13 @@ function hasContent(m: TripOutlineMonth) {
 }
 
 function mapRowToCard(row: TripOutlineMonth, month: number, index: number): UpcomingTourCardData {
-  const meta = parseTripOutlineBody(row.body || "");
-  const bookUrl = resolveTripOutlineBookUrl({
-    title: row.title,
-    tour_slug: meta.tour_slug,
-    book_url: row.book_url || meta.book_url,
-    date: meta.date,
-    time: meta.time,
-    pickup: meta.pickup,
-    schedule_id: row.id,
-  });
-
-  return {
-    key: row.id || `${month}-${index}`,
-    title: row.title?.trim() || `${MONTH_SHORT[month - 1]} tour`,
-    description: row.description || meta.description || "",
-    image_url: row.image_url || meta.image_url || "",
-    book_url: bookUrl,
-    card_type: row.card_type || meta.card_type || "upcoming",
-    date: meta.date || "",
-    inclusions: meta.inclusions || "",
-    price: meta.price || "",
-    seats_remaining: meta.seats_remaining ?? null,
-    total_seats: meta.total_seats ?? null,
-    show_seats: meta.show_seats === true,
-    details: meta.details || "",
-    accent_color: row.accent_color || "#ff5e00",
-  };
+  return buildUpcomingTourCard(row, `${MONTH_SHORT[month - 1]} tour`, index);
 }
 
 export default function YearAtAGlance({ year, items }: { year: number; items: TripOutlineMonth[] }) {
   const byMonth = new Map<number, TripOutlineMonth[]>();
-  items.forEach((r) => {
+  // Tours whose date (or month) has passed are not "upcoming".
+  upcomingTripOutlineRows(items).forEach((r) => {
     const existing = byMonth.get(r.month) || [];
     existing.push(r);
     byMonth.set(r.month, existing);
